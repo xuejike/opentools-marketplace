@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T07:15:00Z",
+  "updatedAt": "2026-12-14T07:49:39.837327Z",
   "mirror": "https://github.com/xuejike/opentools-marketplace/releases/download",
   "plugins": [
     {
@@ -11,9 +11,19 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "marketplace",
-      "tags": ["系统", "核心"],
+      "tags": [
+        "系统",
+        "核心"
+      ],
       "featured": true,
-      "permissions": ["db", "net:*", "timer", "system.open", "host.settings", "host.plugins.manage"],
+      "permissions": [
+        "db",
+        "net:*",
+        "timer",
+        "system.open",
+        "host.settings",
+        "host.plugins.manage"
+      ],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.marketplace-1.0.0.otp",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     },
@@ -25,9 +35,15 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "clock",
-      "tags": ["系统", "效率"],
+      "tags": [
+        "系统",
+        "效率"
+      ],
       "featured": false,
-      "permissions": ["db", "host.timer.manage"],
+      "permissions": [
+        "db",
+        "host.timer.manage"
+      ],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.scheduler-0.1.0.otp",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     },
@@ -39,9 +55,16 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "clipboard",
-      "tags": ["工具", "效率"],
+      "tags": [
+        "工具",
+        "效率"
+      ],
       "featured": true,
-      "permissions": ["db", "clipboard.read", "clipboard.write"],
+      "permissions": [
+        "db",
+        "clipboard.read",
+        "clipboard.write"
+      ],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.clipboard-1.2.0.otp",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     },
@@ -53,9 +76,14 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "calculator",
-      "tags": ["工具", "计算"],
+      "tags": [
+        "工具",
+        "计算"
+      ],
       "featured": false,
-      "permissions": ["db"],
+      "permissions": [
+        "db"
+      ],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.calcpad-1.0.0.otp",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     },
@@ -67,7 +95,10 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "square",
-      "tags": ["开发", "工具"],
+      "tags": [
+        "开发",
+        "工具"
+      ],
       "featured": false,
       "permissions": [],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.jsontool-1.0.0.otp",
@@ -81,9 +112,15 @@
       "author": "openTools Team",
       "license": "MIT",
       "icon": "puzzle",
-      "tags": ["开发", "演示"],
+      "tags": [
+        "开发",
+        "演示"
+      ],
       "featured": false,
-      "permissions": ["db", "kv"],
+      "permissions": [
+        "db",
+        "kv"
+      ],
       "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.plugindemo-1.0.0.otp",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     }
