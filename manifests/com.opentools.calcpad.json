@@ -1,0 +1,15 @@
+{
+  "id": "com.opentools.calcpad",
+  "name": "计算稿纸",
+  "version": "1.0.0",
+  "description": "逐行计算稿纸，十进制精确运算",
+  "author": "openTools Team",
+  "license": "MIT",
+  "icon": "calculator",
+  "tags": ["工具", "计算"],
+  "featured": false,
+  "permissions": ["db"],
+  "download": "https://registry.npmjs.org/opentools-calcpad/-/opentools-calcpad-1.0.0.tgz",
+  "homepage": "https://github.com/xuejike/opentools-marketplace",
+  "npm": "opentools-calcpad"
+}

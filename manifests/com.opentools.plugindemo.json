@@ -1,0 +1,15 @@
+{
+  "id": "com.opentools.plugindemo",
+  "name": "插件演示",
+  "version": "1.0.0",
+  "description": "综合功能演示插件（生命周期、插件间函数、KV 存储等）",
+  "author": "openTools Team",
+  "license": "MIT",
+  "icon": "puzzle",
+  "tags": ["开发", "演示"],
+  "featured": false,
+  "permissions": ["db", "kv"],
+  "download": "https://registry.npmjs.org/opentools-plugindemo/-/opentools-plugindemo-1.0.0.tgz",
+  "homepage": "https://github.com/xuejike/opentools-marketplace",
+  "npm": "opentools-plugindemo"
+}

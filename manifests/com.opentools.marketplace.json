@@ -9,7 +9,7 @@
   "tags": ["系统", "核心"],
   "featured": true,
   "permissions": ["db", "net:*", "timer", "system.open", "host.settings", "host.plugins.manage"],
-  "download": "https://registry.npmjs.org/@opentools/marketplace/-/marketplace-1.0.0.tgz",
+  "download": "https://registry.npmjs.org/opentools-marketplace/-/opentools-marketplace-1.0.0.tgz",
   "homepage": "https://github.com/xuejike/opentools-marketplace",
-  "npm": "@opentools/marketplace"
+  "npm": "opentools-marketplace"
 }

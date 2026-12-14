@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T15:36:00Z",
+  "updatedAt": "2026-12-14T17:20:00Z",
   "plugins": [
     {
       "id": "com.opentools.marketplace",
@@ -13,9 +13,9 @@
       "tags": ["系统", "核心"],
       "featured": true,
       "permissions": ["db", "net:*", "timer", "system.open", "host.settings", "host.plugins.manage"],
-      "download": "https://registry.npmjs.org/@opentools/marketplace/-/marketplace-1.0.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-marketplace/-/opentools-marketplace-1.0.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/marketplace"
+      "npm": "opentools-marketplace"
     },
     {
       "id": "com.opentools.scheduler",
@@ -28,9 +28,9 @@
       "tags": ["系统", "效率"],
       "featured": false,
       "permissions": ["db", "host.timer.manage"],
-      "download": "https://registry.npmjs.org/@opentools/scheduler/-/scheduler-0.1.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-scheduler/-/opentools-scheduler-0.1.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/scheduler"
+      "npm": "opentools-scheduler"
     },
     {
       "id": "com.opentools.clipboard",
@@ -43,9 +43,9 @@
       "tags": ["工具", "效率"],
       "featured": true,
       "permissions": ["db", "clipboard.read", "clipboard.write"],
-      "download": "https://registry.npmjs.org/@opentools/clipboard/-/clipboard-1.2.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-clipboard/-/opentools-clipboard-1.2.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/clipboard"
+      "npm": "opentools-clipboard"
     },
     {
       "id": "com.opentools.calcpad",
@@ -58,9 +58,9 @@
       "tags": ["工具", "计算"],
       "featured": false,
       "permissions": ["db"],
-      "download": "https://registry.npmjs.org/@opentools/calcpad/-/calcpad-1.0.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-calcpad/-/opentools-calcpad-1.0.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/calcpad"
+      "npm": "opentools-calcpad"
     },
     {
       "id": "com.opentools.jsontool",
@@ -73,9 +73,9 @@
       "tags": ["开发", "工具"],
       "featured": false,
       "permissions": [],
-      "download": "https://registry.npmjs.org/@opentools/jsontool/-/jsontool-1.0.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-jsontool/-/opentools-jsontool-1.0.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/jsontool"
+      "npm": "opentools-jsontool"
     },
     {
       "id": "com.opentools.plugindemo",
@@ -88,9 +88,9 @@
       "tags": ["开发", "演示"],
       "featured": false,
       "permissions": ["db", "kv"],
-      "download": "https://registry.npmjs.org/@opentools/plugindemo/-/plugindemo-1.0.0.tgz",
+      "download": "https://registry.npmjs.org/opentools-plugindemo/-/opentools-plugindemo-1.0.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace",
-      "npm": "@opentools/plugindemo"
+      "npm": "opentools-plugindemo"
     }
   ]
 }

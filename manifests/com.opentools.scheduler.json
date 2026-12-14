@@ -1,0 +1,15 @@
+{
+  "id": "com.opentools.scheduler",
+  "name": "定时任务",
+  "version": "0.1.0",
+  "description": "管理所有插件的定时任务",
+  "author": "openTools Team",
+  "license": "MIT",
+  "icon": "clock",
+  "tags": ["系统", "效率"],
+  "featured": false,
+  "permissions": ["db", "host.timer.manage"],
+  "download": "https://registry.npmjs.org/opentools-scheduler/-/opentools-scheduler-0.1.0.tgz",
+  "homepage": "https://github.com/xuejike/opentools-marketplace",
+  "npm": "opentools-scheduler"
+}

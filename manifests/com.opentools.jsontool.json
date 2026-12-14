@@ -1,0 +1,15 @@
+{
+  "id": "com.opentools.jsontool",
+  "name": "JSON 工具",
+  "version": "1.0.0",
+  "description": "JSON 格式化、压缩、校验、修复、树视图",
+  "author": "openTools Team",
+  "license": "MIT",
+  "icon": "square",
+  "tags": ["开发", "工具"],
+  "featured": false,
+  "permissions": [],
+  "download": "https://registry.npmjs.org/opentools-jsontool/-/opentools-jsontool-1.0.0.tgz",
+  "homepage": "https://github.com/xuejike/opentools-marketplace",
+  "npm": "opentools-jsontool"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "com.opentools.clipboard",
+  "name": "超级剪贴板",
+  "version": "1.2.0",
+  "description": "剪贴板历史记录，支持文本、图片、文件",
+  "author": "openTools Team",
+  "license": "MIT",
+  "icon": "clipboard",
+  "tags": ["工具", "效率"],
+  "featured": true,
+  "permissions": ["db", "clipboard.read", "clipboard.write"],
+  "download": "https://registry.npmjs.org/opentools-clipboard/-/opentools-clipboard-1.2.0.tgz",
+  "homepage": "https://github.com/xuejike/opentools-marketplace",
+  "npm": "opentools-clipboard"
+}
