@@ -1,0 +1,139 @@
+name: 更新索引
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'manifests/**'
+  workflow_dispatch:
+
+jobs:
+  update-index:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    
+    steps:
+      - name: 克隆仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 获取变更的清单
+        id: changed
+        run: |
+          # 获取最近一次提交变更的清单
+          CHANGED=$(git diff --name-only HEAD~1 HEAD | grep -E '^manifests/[^/]+\.json$' || true)
+          
+          if [ -z "$CHANGED" ]; then
+            echo "未检测到清单变更"
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "has_changes=true" >> $GITHUB_OUTPUT
+          echo "files<<EOF" >> $GITHUB_OUTPUT
+          echo "$CHANGED" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          echo "变更的清单："
+          echo "$CHANGED"
+
+      - name: 更新 index.json
+        if: steps.changed.outputs.has_changes == 'true'
+        run: |
+          python3 << 'EOF'
+          import json
+          from pathlib import Path
+          from datetime import datetime
+          
+          # 读取现有索引
+          index_file = Path('index.json')
+          if index_file.exists():
+              with open(index_file, 'r', encoding='utf-8') as f:
+                  index = json.load(f)
+          else:
+              index = {
+                  "version": 1,
+                  "updatedAt": "",
+                  "plugins": []
+              }
+          
+          # 获取变更的清单文件
+          changed_files = """${{ steps.changed.outputs.files }}""".strip().split('\n')
+          changed_files = [f for f in changed_files if f]
+          
+          # 构建 ID 到索引位置的映射
+          id_to_idx = {p['id']: i for i, p in enumerate(index['plugins'])}
+          
+          updated_count = 0
+          added_count = 0
+          
+          for manifest_path in changed_files:
+              path = Path(manifest_path)
+              if not path.exists():
+                  continue
+              
+              with open(path, 'r', encoding='utf-8') as f:
+                  manifest = json.load(f)
+              
+              plugin_id = manifest.get('id', '')
+              if not plugin_id:
+                  continue
+              
+              # 构建索引条目
+              entry = {
+                  "id": manifest.get('id', ''),
+                  "name": manifest.get('name', ''),
+                  "version": manifest.get('version', ''),
+                  "description": manifest.get('description', ''),
+                  "author": manifest.get('author', ''),
+                  "license": manifest.get('license', 'MIT'),
+                  "icon": manifest.get('icon', 'puzzle'),
+                  "tags": manifest.get('tags', []),
+                  "featured": manifest.get('featured', False),
+                  "permissions": manifest.get('permissions', []),
+                  "download": manifest.get('download', ''),
+                  "homepage": manifest.get('homepage', '')
+              }
+              
+              # 更新或添加
+              if plugin_id in id_to_idx:
+                  idx = id_to_idx[plugin_id]
+                  index['plugins'][idx] = entry
+                  updated_count += 1
+                  print(f"✓ 更新: {plugin_id} v{entry['version']}")
+              else:
+                  index['plugins'].append(entry)
+                  id_to_idx[plugin_id] = len(index['plugins']) - 1
+                  added_count += 1
+                  print(f"✓ 添加: {plugin_id} v{entry['version']}")
+          
+          # 更新时间戳
+          index['updatedAt'] = datetime.utcnow().isoformat() + 'Z'
+          
+          # 保存索引
+          with open(index_file, 'w', encoding='utf-8') as f:
+              json.dump(index, f, indent=2, ensure_ascii=False)
+          
+          print(f"\n索引更新完成：新增 {added_count}，更新 {updated_count}")
+          EOF
+
+      - name: 提交索引更新
+        if: steps.changed.outputs.has_changes == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.json
+          
+          if git diff --staged --quiet; then
+            echo "索引无变化"
+          else
+            git commit -m "自动更新索引 [skip ci]"
+            git push
+          fi

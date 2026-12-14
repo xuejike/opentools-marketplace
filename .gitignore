@@ -27,7 +27,5 @@ Thumbs.db
 .DS_Store
 
 # 临时文件
-opentools-src/
-release-assets/
 __pycache__/
 *.pyc

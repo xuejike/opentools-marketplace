@@ -1,17 +1,14 @@
 # openTools 插件市场
 
-openTools 插件市场的官方索引和发布仓库。
+openTools 插件市场的官方索引仓库。采用 **manifest 模式**，插件开发者提交清单文件，二进制包自行托管。
 
-## 📦 插件列表
+## 📦 已收录插件
 
 | 插件 | ID | 版本 | 说明 |
 |------|-----|------|------|
 | 插件市场 | `com.opentools.marketplace` | 1.0.0 | 浏览、安装、更新插件 |
-| 定时任务 | `com.opentools.scheduler` | 0.1.0 | 管理定时任务 |
-| 超级剪贴板 | `com.opentools.clipboard` | 1.2.0 | 剪贴板历史 |
-| 计算稿纸 | `com.opentools.calcpad` | 1.0.0 | 逐行计算 |
-| JSON 工具 | `com.opentools.jsontool` | 1.0.0 | JSON 格式化/校验 |
-| 插件演示 | `com.opentools.plugindemo` | 1.0.0 | 功能演示 |
+
+> 索引数据：[index.json](index.json)
 
 ## 🚀 快速开始
 
@@ -23,96 +20,101 @@ openTools 插件市场的官方索引和发布仓库。
 
 ### 手动安装
 
-从 [Releases](https://github.com/xuejike/opentools-marketplace/releases) 下载 `.otp` 文件，在应用设置中选择「从文件安装」。
+从插件主页下载 `.otp` 文件，在应用设置中选择「从文件安装」。
 
 ## 📝 提交插件
 
-欢迎提交你的插件！请阅读 [贡献指南](CONTRIBUTING.md) 了解详细流程。
+欢迎提交你的插件！本市场采用 **manifest 模式**，无需上传二进制文件。
+
+### 流程概览
+
+```
+1. 开发插件 → 编译 .otp 文件
+2. 发布 .otp → 上传到 GitHub Releases 等
+3. 提交 manifest → 向本仓库提交 PR
+4. 自动审核 → CI 验证格式
+5. 合并上架 → 自动更新 index.json
+```
 
 ### 快速提交
 
 ```bash
 # 1. Fork 本仓库
-# 2. 克隆到本地
-git clone https://github.com/your-username/opentools-marketplace.git
+# 2. 创建 manifest 文件
+cat > manifests/com.example.myplugin.json << 'EOF'
+{
+  "id": "com.example.myplugin",
+  "name": "我的插件",
+  "version": "1.0.0",
+  "description": "插件描述",
+  "author": "作者名",
+  "license": "MIT",
+  "tags": ["工具"],
+  "permissions": [],
+  "download": "https://github.com/your-username/your-plugin/releases/download/v1.0.0/com.example.myplugin-1.0.0.otp",
+  "homepage": "https://github.com/your-username/your-plugin"
+}
+EOF
 
-# 3. 创建插件目录
-mkdir -p plugins/your-plugin-name
+# 3. 验证格式
+python3 scripts/validate_manifest.py
 
-# 4. 添加插件文件
-#    - plugin.json（必需）
-#    - plugin.wasm（必需）
-#    - templates/（可选）
-#    - README.md（推荐）
-
-# 5. 验证规范
-python3 scripts/validate_plugins.py
-
-# 6. 提交 PR
-git checkout -b add/your-plugin-name
-git add plugins/your-plugin-name
-git commit -m "添加插件: your-plugin-name"
+# 4. 提交 PR
+git checkout -b add/my-plugin
+git add manifests/com.example.myplugin.json
+git commit -m "添加插件: 我的插件"
 git push
 ```
 
-### 自动检测
+详细指南请查看 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-提交 PR 后，CI 会自动检测：
-
-- ✅ `plugin.json` 格式和必填字段
-- ✅ 版本号符合语义化版本规范
-- ✅ 引用的文件存在
-- ✅ 模板文件存在
-- ✅ 权限声明合理
-
-检测通过后会自动合并并发布。
-
-## 🔧 开发资源
-
-- [插件开发文档](https://github.com/xuejike/opentools/tree/master/docs)
-- [插件 API 参考](https://github.com/xuejike/opentools/tree/master/sdk/go/wasmrt)
-- [示例插件](https://github.com/xuejike/opentools/tree/master/plugins-market)
-
-## 📊 索引格式
-
-`index.json` 包含所有可用插件的元信息：
+## 📋 Manifest 格式
 
 ```json
 {
-  "version": 1,
-  "updatedAt": "2026-12-14T15:36:00Z",
-  "mirror": "https://github.com/xuejike/opentools-marketplace/releases/download",
-  "plugins": [
-    {
-      "id": "com.opentools.marketplace",
-      "name": "插件市场",
-      "version": "1.0.0",
-      "description": "浏览、安装、更新 openTools 插件",
-      "author": "openTools Team",
-      "license": "MIT",
-      "icon": "marketplace",
-      "tags": ["系统", "核心"],
-      "featured": true,
-      "permissions": ["db", "net:*"],
-      "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.marketplace-1.0.0.otp",
-      "homepage": "https://github.com/xuejike/opentools-marketplace"
-    }
-  ]
+  "id": "com.example.myplugin",
+  "name": "我的插件",
+  "version": "1.0.0",
+  "description": "插件描述",
+  "author": "作者名",
+  "license": "MIT",
+  "icon": "puzzle",
+  "tags": ["工具", "效率"],
+  "featured": false,
+  "permissions": ["db"],
+  "download": "https://example.com/plugin-1.0.0.otp",
+  "homepage": "https://github.com/..."
 }
 ```
 
-## 🔄 自动发布流程
+### 必填字段
 
-1. **PR 提交**：开发者提交插件到 `plugins/` 目录
-2. **规范检测**：CI 自动检测插件是否符合规范
-3. **自动合并**：检测通过后合并到主分支
-4. **自动发布**：创建 GitHub Release 并上传 `.otp` 文件
-5. **索引更新**：自动更新 `index.json` 中的下载链接
+| 字段 | 说明 |
+|------|------|
+| `id` | 插件唯一标识（反向域名格式） |
+| `name` | 显示名称 |
+| `version` | 语义化版本号 (x.y.z) |
+| `description` | 简短描述 |
+| `author` | 作者名 |
+| `download` | .otp 文件下载地址（HTTPS） |
 
-## 📞 支持
+## 🔄 自动流程
 
-- 提交 [Issue](https://github.com/xuejike/opentools-marketplace/issues)
-- 查看 [常见问题](CONTRIBUTING.md#常见问题)
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│  PR 提交     │────▶│  CI 验证     │────▶│  合并上架    │
+│  manifest   │     │  格式检查    │     │  更新索引    │
+└─────────────┘     └─────────────┘     └─────────────┘
+```
+
+- **validate.yml**：PR 提交时验证 manifest 格式
+- **update-index.yml**：合并后自动更新 index.json
+
+## 🔗 相关链接
+
+- [贡献指南](CONTRIBUTING.md) - 详细的提交流程
+- [插件开发文档](https://github.com/xuejike/opentools) - 开发自己的插件
+- [示例插件](https://github.com/xuejike/opentools/tree/master/plugins-market) - 参考实现
 
 ## 📄 许可证
 
