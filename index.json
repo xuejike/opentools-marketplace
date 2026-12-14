@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T07:49:39.837327Z",
+  "updatedAt": "2026-12-14T07:54:10.142666Z",
   "mirror": "https://github.com/xuejike/opentools-marketplace/releases/download",
   "plugins": [
     {
@@ -24,7 +24,7 @@
         "host.settings",
         "host.plugins.manage"
       ],
-      "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.marketplace-1.0.0.otp",
+      "download": "https://registry.npmjs.org/@opentools/marketplace/-/marketplace-1.0.0.tgz",
       "homepage": "https://github.com/xuejike/opentools-marketplace"
     },
     {
