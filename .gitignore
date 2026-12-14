@@ -1,0 +1,28 @@
+# 编译产物
+plugin.wasm
+wasm.exe
+*.otp
+dist/
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 日志
+*.log
+
+# 系统文件
+Thumbs.db
+.DS_Store
