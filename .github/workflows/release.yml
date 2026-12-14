@@ -1,224 +1,204 @@
-name: 发布插件
+name: 自动发布插件
 
 on:
   push:
     branches: [main, master]
     paths:
-      - 'index.json'
+      - 'plugins/**'
   workflow_dispatch:
-    inputs:
-      version:
-        description: '发布版本号 (如: 1.0.0)'
-        required: true
-        default: '1.0.0'
-      opentools_ref:
-        description: 'opentools 仓库分支/标签'
-        required: false
-        default: 'master'
 
 jobs:
-  release:
+  build-and-release:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    
     steps:
-      - name: 克隆 marketplace 仓库
+      - name: 克隆仓库
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: 克隆 opentools 仓库
-        uses: actions/checkout@v4
+      - name: 安装 Python
+        uses: actions/setup-python@v5
         with:
-          repository: xuejike/opentools
-          path: opentools-src
-          ref: ${{ github.event.inputs.opentools_ref || 'master' }}
+          python-version: '3.11'
 
-      - name: 安装 Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
+      - name: 验证插件规范
+        run: python3 scripts/validate_plugins.py
 
-      - name: 编译插件
+      - name: 获取变更的插件
+        id: changed
         run: |
-          cd opentools-src
-          go run ./scripts/buildmarket -no-install
+          # 获取最近一次提交变更的插件
+          CHANGED=$(git diff --name-only HEAD~1 HEAD | grep -E '^plugins/[^/]+/' | cut -d'/' -f2 | sort -u)
+          
+          if [ -z "$CHANGED" ]; then
+            echo "未检测到插件变更"
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "has_changes=true" >> $GITHUB_OUTPUT
+          echo "plugins<<EOF" >> $GITHUB_OUTPUT
+          echo "$CHANGED" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          echo "变更的插件："
+          echo "$CHANGED"
 
-      - name: 准备发布目录
+      - name: 打包插件
+        if: steps.changed.outputs.has_changes == 'true'
         run: |
-          mkdir -p release-assets
-          cp opentools-src/plugins-market/dist/*.otp release-assets/
-          ls -la release-assets/
+          mkdir -p dist
+          
+          for plugin in ${{ steps.changed.outputs.plugins }}; do
+            echo "打包插件: $plugin"
+            cd plugins/$plugin
+            
+            # 读取插件信息
+            PLUGIN_ID=$(python3 -c "import json; print(json.load(open('plugin.json'))['id'])")
+            VERSION=$(python3 -c "import json; print(json.load(open('plugin.json'))['version'])")
+            
+            # 创建 .otp 包（zip 格式）
+            OUTPUT="../../dist/${PLUGIN_ID}-${VERSION}.otp"
+            zip -r "$OUTPUT" . -x "*.git*" -x "*.DS_Store" -x "__pycache__/*"
+            
+            echo "✓ 已生成: $OUTPUT"
+            cd ../..
+          done
 
-      - name: 构建索引
+      - name: 更新索引
+        if: steps.changed.outputs.has_changes == 'true'
         run: |
           python3 << 'EOF'
           import json
           import os
-          from datetime import datetime
           from pathlib import Path
+          from datetime import datetime
           
           # 读取现有索引
-          with open('index.json', 'r', encoding='utf-8') as f:
-              index = json.load(f)
+          index_file = Path('index.json')
+          if index_file.exists():
+              with open(index_file, 'r', encoding='utf-8') as f:
+                  index = json.load(f)
+          else:
+              index = {
+                  "version": 1,
+                  "updatedAt": "",
+                  "mirror": "https://github.com/xuejike/opentools-marketplace/releases/download",
+                  "plugins": []
+              }
           
-          # 插件目录
-          plugins_dir = Path('opentools-src/plugins-market')
+          # 获取变更的插件
+          changed_plugins = """${{ steps.changed.outputs.plugins }}""".strip().split('\n')
+          changed_plugins = [p for p in changed_plugins if p]
           
-          # 遍历插件目录
-          plugin_map = {p['id']: i for i, p in enumerate(index['plugins'])}
-          
-          for item in plugins_dir.iterdir():
-              if not item.is_dir() or item.name in ['dist', '.git', 'marketplace']:
-                  continue
+          # 更新索引
+          for plugin_name in changed_plugins:
+              plugin_dir = Path('plugins') / plugin_name
+              plugin_json = plugin_dir / 'plugin.json'
               
-              plugin_json = item / 'plugin.json'
               if not plugin_json.exists():
                   continue
               
               with open(plugin_json, 'r', encoding='utf-8') as f:
-                  plugin = json.load(f)
+                  plugin_data = json.load(f)
               
-              plugin_id = plugin.get('id', '')
-              if not plugin_id:
-                  continue
+              plugin_id = plugin_data['id']
+              version = plugin_data['version']
               
               # 构建下载链接
-              version = plugin.get('version', '0.0.0')
-              otp_filename = f"{plugin_id}-{version}.otp"
-              download_url = f"https://github.com/xuejike/opentools-marketplace/releases/download/v{version}/{otp_filename}"
+              download_url = f"{index['mirror']}/v{version}/{plugin_id}-{version}.otp"
               
               # 构建插件条目
               plugin_entry = {
-                  'id': plugin_id,
-                  'name': plugin.get('name', ''),
-                  'version': version,
-                  'description': plugin.get('description', ''),
-                  'author': plugin.get('author', 'openTools Team'),
-                  'license': plugin.get('license', 'MIT'),
-                  'icon': plugin.get('logo', 'puzzle'),
-                  'tags': plugin.get('tags', []),
-                  'featured': plugin.get('featured', False),
-                  'permissions': plugin.get('permissions', []),
-                  'download': download_url,
-                  'homepage': 'https://github.com/xuejike/opentools-marketplace'
+                  "id": plugin_id,
+                  "name": plugin_data.get('name', plugin_name),
+                  "version": version,
+                  "description": plugin_data.get('description', ''),
+                  "author": plugin_data.get('author', 'Unknown'),
+                  "license": plugin_data.get('license', 'MIT'),
+                  "icon": plugin_data.get('logo', 'puzzle'),
+                  "tags": plugin_data.get('tags', []),
+                  "featured": plugin_data.get('featured', False),
+                  "permissions": plugin_data.get('permissions', []),
+                  "download": download_url,
+                  "homepage": plugin_data.get('homepage', f"https://github.com/xuejike/opentools-marketplace/tree/main/plugins/{plugin_name}")
               }
               
               # 更新或添加
-              if plugin_id in plugin_map:
-                  idx = plugin_map[plugin_id]
+              existing = next((p for p in index['plugins'] if p['id'] == plugin_id), None)
+              if existing:
+                  idx = index['plugins'].index(existing)
                   index['plugins'][idx] = plugin_entry
               else:
                   index['plugins'].append(plugin_entry)
-                  plugin_map[plugin_id] = len(index['plugins']) - 1
           
           # 更新时间戳
           index['updatedAt'] = datetime.utcnow().isoformat() + 'Z'
           
-          # 写回文件
-          with open('index.json', 'w', encoding='utf-8') as f:
+          # 保存索引
+          with open(index_file, 'w', encoding='utf-8') as f:
               json.dump(index, f, indent=2, ensure_ascii=False)
           
-          print("索引构建完成")
+          print("✓ 索引已更新")
           EOF
 
-      - name: 获取版本号
-        id: version
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-          else
-            # 从 index.json 获取最新版本
-            VERSION=$(python3 -c "import json; idx=json.load(open('index.json')); versions=[p['version'] for p in idx['plugins']]; print(max(versions) if versions else '1.0.0')")
-            echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          fi
-
-      - name: 创建 Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: "插件发布 v${{ steps.version.outputs.version }}"
-          body: |
-            ## 📦 插件发布
-            
-            自动构建发布的插件包。
-            
-            ### 插件列表
-            
-            | 插件 | 版本 | 说明 |
-            |------|------|------|
-            ${{ steps.version.outputs.version }}
-            
-            ### 安装方式
-            
-            在 openTools 应用中打开「插件市场」即可浏览和安装。
-            
-            ### 手动安装
-            
-            下载 `.otp` 文件后，在设置中选择「从文件安装」。
-          files: release-assets/*.otp
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: 提交索引更新
+        if: steps.changed.outputs.has_changes == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add index.json
+          
           if git diff --staged --quiet; then
-            echo "索引无变化，跳过提交"
+            echo "索引无变化"
           else
-            git commit -m "自动更新索引 [skip ci]"
+            git commit -m "自动更新插件索引 [skip ci]"
             git push
           fi
 
-      - name: 更新 README 插件列表
+      - name: 创建 Release
+        if: steps.changed.outputs.has_changes == 'true'
         run: |
-          python3 << 'EOF'
-          import json
+          # 获取版本号（从第一个变更的插件获取）
+          FIRST_PLUGIN=$(echo "${{ steps.changed.outputs.plugins }}" | head -n1)
+          VERSION=$(python3 -c "import json; print(json.load(open('plugins/$FIRST_PLUGIN/plugin.json'))['version'])")
+          TAG="v$VERSION"
           
-          with open('index.json', 'r', encoding='utf-8') as f:
-              index = json.load(f)
-          
-          # 生成表格
-          table = "| 插件 | ID | 版本 | 说明 |\n|---|---|---|---|\n"
-          for p in index['plugins']:
-              table += f"| {p['name']} | `{p['id']}` | {p['version']} | {p['description']} |\n"
-          
-          # 读取 README
-          with open('README.md', 'r', encoding='utf-8') as f:
-              readme = f.read()
-          
-          # 替换表格
-          import re
-          pattern = r'## 插件列表\n\n\| 插件 \| ID \| 版本 \| 说明 \|\n\|---\|---\|---\|---\|\n.*?(?=\n## |\Z)'
-          replacement = f"## 插件列表\n\n{table}\n"
-          readme = re.sub(pattern, replacement, readme, flags=re.DOTALL)
-          
-          # 更新时间戳
-          pattern2 = r'"updatedAt": "[^"]+"'
-          replacement2 = f'"updatedAt": "{index["updatedAt"]}"'
-          readme = readme.replace(
-              '"updatedAt": "2026-12-14T07:15:00Z"',
-              f'"updatedAt": "{index["updatedAt"]}"'
-          )
-          
-          with open('README.md', 'w', encoding='utf-8') as f:
-              f.write(readme)
-          
-          print("README 更新完成")
-          EOF
-
-      - name: 提交 README 更新
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add README.md
-          if git diff --staged --quiet; then
-            echo "README 无变化，跳过提交"
-          else
-            git commit -m "自动更新 README 插件列表 [skip ci]"
-            git push
+          # 检查 tag 是否已存在
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，跳过"
+            exit 0
           fi
+          
+          # 生成发布说明
+          echo "## 插件更新" > release_notes.md
+          echo "" >> release_notes.md
+          echo "更新的插件：" >> release_notes.md
+          for plugin in ${{ steps.changed.outputs.plugins }}; do
+            PLUGIN_ID=$(python3 -c "import json; print(json.load(open('plugins/$plugin/plugin.json'))['id'])")
+            PLUGIN_NAME=$(python3 -c "import json; print(json.load(open('plugins/$plugin/plugin.json'))['name'])")
+            echo "- $PLUGIN_NAME ($PLUGIN_ID)" >> release_notes.md
+          done
+          
+          # 创建 release
+          gh release create "$TAG" \
+            --title "插件发布 $TAG" \
+            --notes-file release_notes.md \
+            dist/*.otp
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 输出结果
+        if: steps.changed.outputs.has_changes == 'true'
+        run: |
+          echo "✅ 插件发布完成！"
+          echo ""
+          echo "已发布的插件："
+          for plugin in ${{ steps.changed.outputs.plugins }}; do
+            PLUGIN_ID=$(python3 -c "import json; print(json.load(open('plugins/$plugin/plugin.json'))['id'])")
+            VERSION=$(python3 -c "import json; print(json.load(open('plugins/$plugin/plugin.json'))['version'])")
+            echo "  - $PLUGIN_ID v$VERSION"
+          done

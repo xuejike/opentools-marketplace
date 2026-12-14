@@ -1,4 +1,4 @@
-# 编译产物（本地编译的，CI 会上传到 Release）
+# 编译产物
 plugin.wasm
 wasm.exe
 dist/
@@ -29,3 +29,5 @@ Thumbs.db
 # 临时文件
 opentools-src/
 release-assets/
+__pycache__/
+*.pyc

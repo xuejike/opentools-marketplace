@@ -1,0 +1,254 @@
+name: 插件规范检测
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'plugins/**'
+      - 'index.json'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 克隆仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 检测变更的插件
+        id: detect
+        run: |
+          # 获取 PR 中变更的文件
+          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          
+          # 提取变更的插件目录
+          CHANGED_PLUGINS=$(echo "$CHANGED_FILES" | grep -E '^plugins/[^/]+/' | cut -d'/' -f2 | sort -u)
+          
+          if [ -z "$CHANGED_PLUGINS" ]; then
+            echo "未检测到插件变更"
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "has_changes=true" >> $GITHUB_OUTPUT
+          echo "plugins<<EOF" >> $GITHUB_OUTPUT
+          echo "$CHANGED_PLUGINS" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          echo "检测到变更的插件："
+          echo "$CHANGED_PLUGINS"
+
+      - name: 验证插件规范
+        if: steps.detect.outputs.has_changes == 'true'
+        run: |
+          python3 << 'EOF'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+          
+          errors = []
+          warnings = []
+          
+          # 获取变更的插件列表
+          changed_plugins = """${{ steps.detect.outputs.plugins }}""".strip().split('\n')
+          changed_plugins = [p for p in changed_plugins if p]
+          
+          if not changed_plugins:
+              print("未检测到插件变更")
+              sys.exit(0)
+          
+          for plugin_name in changed_plugins:
+              plugin_dir = Path('plugins') / plugin_name
+              
+              if not plugin_dir.exists():
+                  errors.append(f"❌ 插件目录不存在: {plugin_dir}")
+                  continue
+              
+              print(f"\n🔍 检查插件: {plugin_name}")
+              
+              # 1. 检查 plugin.json 是否存在
+              plugin_json = plugin_dir / 'plugin.json'
+              if not plugin_json.exists():
+                  errors.append(f"❌ [{plugin_name}] 缺少 plugin.json")
+                  continue
+              
+              # 2. 解析 plugin.json
+              try:
+                  with open(plugin_json, 'r', encoding='utf-8') as f:
+                      plugin = json.load(f)
+              except json.JSONDecodeError as e:
+                  errors.append(f"❌ [{plugin_name}] plugin.json 格式错误: {e}")
+                  continue
+              
+              # 3. 检查必填字段
+              required_fields = ['id', 'name', 'version', 'apiVersion', 'main']
+              for field in required_fields:
+                  if field not in plugin:
+                      errors.append(f"❌ [{plugin_name}] 缺少必填字段: {field}")
+              
+              # 4. 检查 ID 格式（反向域名格式）
+              plugin_id = plugin.get('id', '')
+              if plugin_id and not plugin_id.startswith('com.'):
+                  warnings.append(f"⚠️ [{plugin_name}] 插件 ID 建议使用反向域名格式 (com.xxx.xxx)")
+              
+              # 5. 检查版本号格式（语义化版本）
+              version = plugin.get('version', '')
+              if version:
+                  import re
+                  if not re.match(r'^\d+\.\d+\.\d+(-[\w.]+)?$', version):
+                      errors.append(f"❌ [{plugin_name}] 版本号格式错误: {version}，应为 x.y.z")
+              
+              # 6. 检查 main 字段
+              main_file = plugin.get('main', '')
+              if main_file:
+                  wasm_path = plugin_dir / main_file
+                  if not wasm_path.exists():
+                      errors.append(f"❌ [{plugin_name}] 主文件不存在: {main_file}")
+              
+              # 7. 检查 features
+              features = plugin.get('features', [])
+              if not features:
+                  warnings.append(f"⚠️ [{plugin_name}] 未声明任何功能 (features)")
+              
+              for i, feature in enumerate(features):
+                  if 'code' not in feature:
+                      errors.append(f"❌ [{plugin_name}] feature[{i}] 缺少 code 字段")
+                  if 'explain' not in feature:
+                      warnings.append(f"⚠️ [{plugin_name}] feature[{i}] 缺少 explain 说明")
+                  
+                  # 检查 cmds
+                  cmds = feature.get('cmds', [])
+                  for j, cmd in enumerate(cmds):
+                      if 'type' not in cmd:
+                          errors.append(f"❌ [{plugin_name}] feature[{i}].cmds[{j}] 缺少 type")
+                      if 'match' not in cmd:
+                          errors.append(f"❌ [{plugin_name}] feature[{i}].cmds[{j}] 缺少 match")
+                      if 'label' not in cmd:
+                          errors.append(f"❌ [{plugin_name}] feature[{i}].cmds[{j}] 缺少 label")
+                  
+                  # 检查 UI 配置
+                  ui = feature.get('ui', {})
+                  if ui:
+                      mode = ui.get('mode', '')
+                      if mode == 'dsl':
+                          if 'templates' not in ui:
+                              errors.append(f"❌ [{plugin_name}] DSL 模式需要 templates 字段")
+                          else:
+                              for tpl in ui.get('templates', []):
+                                  tpl_path = plugin_dir / tpl
+                                  if not tpl_path.exists():
+                                      errors.append(f"❌ [{plugin_name}] 模板文件不存在: {tpl}")
+              
+              # 8. 检查 permissions
+              permissions = plugin.get('permissions', [])
+              valid_perms = ['db', 'kv', 'net:*', 'net:', 'clipboard.read', 'clipboard.write', 
+                           'clipboard.watch', 'timer', 'system.open', 'host.settings', 
+                           'host.plugins.manage', 'host.data.access', 'host.timer.manage',
+                           'fs:', 'host.dev.']
+              for perm in permissions:
+                  if not any(perm.startswith(p) or perm == p for p in valid_perms):
+                      warnings.append(f"⚠️ [{plugin_name}] 未知权限: {perm}")
+              
+              # 9. 检查目录结构
+              expected_dirs = ['templates', 'wasm', 'assets']
+              for d in expected_dirs:
+                  if (plugin_dir / d).exists():
+                      print(f"  ✓ 存在 {d}/ 目录")
+              
+              # 10. 检查是否有 README
+              if not (plugin_dir / 'README.md').exists():
+                  warnings.append(f"⚠️ [{plugin_name}] 建议添加 README.md")
+              
+              print(f"  ✓ 基本检查完成")
+          
+          # 输出结果
+          print("\n" + "="*50)
+          print("检测结果汇总")
+          print("="*50)
+          
+          if errors:
+              print(f"\n❌ 错误 ({len(errors)}):")
+              for e in errors:
+                  print(f"  {e}")
+          
+          if warnings:
+              print(f"\n⚠️ 警告 ({len(warnings)}):")
+              for w in warnings:
+                  print(f"  {w}")
+          
+          if not errors and not warnings:
+              print("\n✅ 所有检查通过！")
+          
+          if errors:
+              print("\n❌ 存在错误，请修复后再提交")
+              sys.exit(1)
+          else:
+              print("\n✅ 插件规范检测通过")
+          EOF
+
+      - name: 评论 PR 结果
+        if: always() && steps.detect.outputs.has_changes == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: checks } = await github.rest.checks.listForRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: context.payload.pull_request.head.sha,
+              check_name: 'validate',
+            });
+            
+            const check = checks.check_runs[0];
+            const conclusion = check?.conclusion || 'pending';
+            
+            let comment = '## 🔍 插件规范检测结果\n\n';
+            
+            if (conclusion === 'success') {
+              comment += '✅ **检测通过**\n\n';
+              comment += '插件符合市场规范，可以合并。\n\n';
+              comment += '---\n';
+              comment += '*合并后将自动构建索引并发布到 GitHub Releases*';
+            } else {
+              comment += '❌ **检测失败**\n\n';
+              comment += '请查看 [检测日志](' + check?.html_url + ') 了解具体错误。\n\n';
+              comment += '### 常见问题\n';
+              comment += '- 确保 plugin.json 格式正确\n';
+              comment += '- 确保包含必填字段：id, name, version, apiVersion, main\n';
+              comment += '- 确保版本号符合语义化版本规范 (x.y.z)\n';
+              comment += '- 确保模板文件存在\n';
+            }
+            
+            // 查找是否已有评论
+            const { data: comments } = await github.rest.issues.listComments({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            
+            const botComment = comments.find(c => 
+              c.user.type === 'Bot' && 
+              c.body.includes('插件规范检测结果')
+            );
+            
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                comment_id: botComment.id,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: comment,
+              });
+            }
