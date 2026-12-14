@@ -99,7 +99,8 @@ jobs:
                   "featured": manifest.get('featured', False),
                   "permissions": manifest.get('permissions', []),
                   "download": manifest.get('download', ''),
-                  "homepage": manifest.get('homepage', '')
+                  "homepage": manifest.get('homepage', ''),
+                  "npm": manifest.get('npm', '')
               }
               
               # 更新或添加
