@@ -1,44 +1,55 @@
-# 插件市场源码
+# openTools 插件市场
 
-本目录存放已从内置移至插件市场的插件源码。这些插件不再内嵌到主程序中，
-用户需要通过「插件市场」安装使用。
+本仓库托管 openTools 插件市场的**索引文件**和**发布包**。
 
-## 目录结构
+## 文件说明
 
-| 插件 | ID | 说明 |
-|---|---|---|
-| calcpad | `com.opentools.calcpad` | 逐行计算稿纸，十进制精确运算 |
-| clipboard | `com.opentools.clipboard` | 剪贴板历史，数据存插件私有 KV |
-| jsontool | `com.opentools.jsontool` | JSON 格式化/压缩/校验/修复/树视图 |
-| lifecycle-demo | `com.opentools.plugindemo` | 综合功能演示插件（生命周期、插件间函数、KV 存储等） |
-| marketplace | `com.opentools.marketplace` | 插件市场：浏览、安装、更新、回退插件 |
-| scheduler | `com.opentools.scheduler` | 定时任务中心，管理所有插件的定时任务 |
+- `index.json` — 插件索引，包含所有可用插件的元信息和下载地址
+- `releases/` — GitHub Releases 托管 `.otp` 发布包
 
-## 迁移原因
+## 插件列表
 
-这些插件从 `plugins/` 目录移出，原因：
+| 插件 | ID | 版本 | 说明 |
+|---|---|---|---|
+| 插件市场 | `com.opentools.marketplace` | 1.0.0 | 浏览、安装、更新插件 |
+| 定时任务 | `com.opentools.scheduler` | 0.1.0 | 管理定时任务 |
+| 超级剪贴板 | `com.opentools.clipboard` | 1.2.0 | 剪贴板历史 |
+| 计算稿纸 | `com.opentools.calcpad` | 1.0.0 | 逐行计算 |
+| JSON 工具 | `com.opentools.jsontool` | 1.0.0 | JSON 格式化/校验 |
+| 插件演示 | `com.opentools.plugindemo` | 1.0.0 | 功能演示 |
 
-1. **减小主程序体积**：内置插件以 wasm 形式嵌入，每个插件约 5-12 MB
-2. **按需安装**：不是所有用户都需要这些功能，让用户自行选择
-3. **独立更新**：市场插件可以独立于主程序更新
+## 发布流程
 
-## 开发说明
+1. 在 `opentools` 仓库中开发插件源码
+2. 编译生成 `.otp` 发布包
+3. 在本仓库创建 GitHub Release，上传 `.otp` 文件
+4. 更新 `index.json` 中的版本号和下载链接
 
-这些插件的源码仍然保留在本仓库中，便于维护和发布到市场。
-开发流程与内置插件相同：
+## 索引格式
 
-```bash
-# 编译单个插件为 wasm（调试用）
-cd plugins-market/<name>
-GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o plugin.wasm ./wasm
+```json
+{
+  "version": 1,
+  "updatedAt": "2026-12-14T07:15:00Z",
+  "plugins": [
+    {
+      "id": "com.opentools.marketplace",
+      "name": "插件市场",
+      "version": "1.0.0",
+      "description": "浏览、安装、更新 openTools 插件",
+      "author": "openTools Team",
+      "license": "MIT",
+      "icon": "marketplace",
+      "tags": ["系统", "核心"],
+      "featured": true,
+      "permissions": ["db", "net:*"],
+      "download": "https://github.com/xuejike/opentools-marketplace/releases/download/v1.0.0/com.opentools.marketplace-1.0.0.otp",
+      "homepage": "https://github.com/xuejike/opentools-marketplace"
+    }
+  ]
+}
 ```
 
-发布到市场时，需要：
-1. 编译 wasm 产物
-2. 打包为 `.otp` 格式（含签名）
-3. 上传到插件市场服务器
+## 源码仓库
 
-## 关联目录
-
-- `plugins/` — 仍为内置的插件（settings、devconsole）
-- `plugins/dev/` — 开发者工具插件（仅 dev 模式加载）
+插件源码位于 [opentools](https://github.com/xuejike/opentools) 仓库的 `plugins-market/` 目录。
