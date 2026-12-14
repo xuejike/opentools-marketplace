@@ -1,7 +1,6 @@
-# 编译产物
+# 编译产物（本地编译的，CI 会上传到 Release）
 plugin.wasm
 wasm.exe
-*.otp
 dist/
 
 # Go
@@ -26,3 +25,7 @@ dist/
 # 系统文件
 Thumbs.db
 .DS_Store
+
+# 临时文件
+opentools-src/
+release-assets/
