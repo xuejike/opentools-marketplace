@@ -107,8 +107,22 @@ git push
 └─────────────┘     └─────────────┘     └─────────────┘
 ```
 
-- **validate.yml**：PR 提交时验证 manifest 格式
-- **update-index.yml**：合并后自动更新 index.json
+### 工作流说明
+
+- **validate.yml**：PR 提交时验证 manifest 格式，评论检查结果
+- **update-index.yml**：manifest 合并后自动更新 index.json
+- **check-updates.yml**：每天自动检测 GitHub 托管的插件更新，创建更新 PR
+
+### 插件更新机制
+
+对于托管在 GitHub 的插件，系统会：
+
+1. 每天检查 `homepage` 或 `download` URL 中的 GitHub 仓库
+2. 获取最新 Release 版本号
+3. 与 manifest 中的版本比较
+4. 发现更新后自动创建 PR
+
+开发者也可以手动提交更新 PR。
 
 ## 🔗 相关链接
 

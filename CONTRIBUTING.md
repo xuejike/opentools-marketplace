@@ -147,19 +147,47 @@ https://github.com/your-username/your-plugin/releases/download/v1.0.0/your-plugi
 
 ## 🔄 更新插件
 
-更新版本时：
+### 方式一：手动更新（推荐）
 
-1. 发布新版本的 `.otp` 文件
-2. 修改 manifest 中的 `version` 和 `download` 字段
-3. 提交 PR 更新 manifest
+发布新版本后，提交 PR 更新 manifest：
 
 ```bash
-git checkout -b update/my-plugin
-# 编辑 manifests/com.example.myplugin.json
+# 1. 创建更新分支
+git checkout -b update/my-plugin-v1.1.0
+
+# 2. 编辑 manifest
+# 修改 version 和 download 字段
+sed -i 's/"version": "1.0.0"/"version": "1.1.0"/' manifests/com.example.myplugin.json
+sed -i 's/v1.0.0/v1.1.0/g' manifests/com.example.myplugin.json
+
+# 3. 提交 PR
 git add manifests/com.example.myplugin.json
 git commit -m "更新插件: 我的插件 v1.1.0"
-git push origin update/my-plugin
+git push origin update/my-plugin-v1.1.0
 ```
+
+### 方式二：自动检测更新
+
+本仓库每天自动检测所有 GitHub 托管的插件是否有新版本：
+
+1. 检查 `homepage` 或 `download` URL 中的 GitHub 仓库
+2. 获取最新 Release 版本号
+3. 与 manifest 中的版本比较
+4. 发现更新后自动创建 PR
+
+**前提条件**：
+- 插件必须托管在 GitHub
+- 使用 GitHub Releases 发布
+- Release tag 使用语义化版本格式（如 `v1.1.0` 或 `1.1.0`）
+
+### 更新检查清单
+
+更新 manifest 时，确保：
+
+- ✅ `version` 字段已更新
+- ✅ `download` URL 指向新版本
+- ✅ 新版本 `.otp` 文件已发布
+- ✅ 版本号符合语义化版本规范
 
 ## ❓ 常见问题
 

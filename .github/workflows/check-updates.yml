@@ -1,0 +1,210 @@
+name: 检测插件更新
+
+on:
+  schedule:
+    # 每天 UTC 00:00 检查一次
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  check-updates:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    
+    steps:
+      - name: 克隆仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 检测版本更新
+        id: check
+        run: |
+          python3 << 'EOF'
+          import json
+          import os
+          import re
+          from pathlib import Path
+          from urllib.parse import urlparse
+          import subprocess
+          
+          def get_github_latest_release(owner, repo):
+              """获取 GitHub 仓库的最新 release 版本"""
+              try:
+                  result = subprocess.run(
+                      ['gh', 'api', f'/repos/{owner}/{repo}/releases/latest', '--jq', '.tag_name'],
+                      capture_output=True, text=True, timeout=10
+                  )
+                  if result.returncode == 0:
+                      tag = result.stdout.strip()
+                      # 移除 v 前缀
+                      version = tag.lstrip('v')
+                      return version
+              except Exception as e:
+                  print(f"  获取 GitHub release 失败: {e}")
+              return None
+          
+          def parse_github_url(url):
+              """从 URL 解析 GitHub owner/repo"""
+              parsed = urlparse(url)
+              if 'github.com' not in parsed.netloc:
+                  return None, None
+              
+              parts = parsed.path.strip('/').split('/')
+              if len(parts) >= 2:
+                  return parts[0], parts[1]
+              return None, None
+          
+          manifests_dir = Path('manifests')
+          updates = []
+          
+          for manifest_file in manifests_dir.glob('*.json'):
+              with open(manifest_file, 'r', encoding='utf-8') as f:
+                  manifest = json.load(f)
+              
+              plugin_id = manifest.get('id', '')
+              current_version = manifest.get('version', '')
+              homepage = manifest.get('homepage', '')
+              download_url = manifest.get('download', '')
+              
+              print(f"检查: {plugin_id} (当前: {current_version})")
+              
+              # 尝试从 homepage 或 download URL 获取 GitHub 信息
+              owner, repo = None, None
+              
+              if homepage:
+                  owner, repo = parse_github_url(homepage)
+              
+              if not owner and download_url:
+                  owner, repo = parse_github_url(download_url)
+              
+              if not owner:
+                  print(f"  跳过：非 GitHub 托管")
+                  continue
+              
+              # 获取最新版本
+              latest_version = get_github_latest_release(owner, repo)
+              if not latest_version:
+                  print(f"  跳过：无法获取最新版本")
+                  continue
+              
+              print(f"  最新版本: {latest_version}")
+              
+              # 比较版本
+              if latest_version != current_version:
+                  print(f"  ✓ 发现更新: {current_version} → {latest_version}")
+                  updates.append({
+                      'plugin_id': plugin_id,
+                      'name': manifest.get('name', ''),
+                      'current': current_version,
+                      'latest': latest_version,
+                      'owner': owner,
+                      'repo': repo,
+                      'manifest_file': manifest_file.name
+                  })
+          
+          # 保存结果
+          with open('updates.json', 'w', encoding='utf-8') as f:
+              json.dump(updates, f, indent=2, ensure_ascii=False)
+          
+          print(f"\n发现 {len(updates)} 个更新")
+          EOF
+
+      - name: 创建更新 PR
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 << 'EOF'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+          from datetime import datetime
+          
+          with open('updates.json', 'r', encoding='utf-8') as f:
+              updates = json.load(f)
+          
+          if not updates:
+              print("没有需要更新的插件")
+              exit(0)
+          
+          for update in updates:
+              plugin_id = update['plugin_id']
+              current = update['current']
+              latest = update['latest']
+              manifest_file = Path('manifests') / update['manifest_file']
+              
+              print(f"\n创建更新 PR: {plugin_id} {current} → {latest}")
+              
+              # 读取当前 manifest
+              with open(manifest_file, 'r', encoding='utf-8') as f:
+                  manifest = json.load(f)
+              
+              # 更新版本
+              manifest['version'] = latest
+              
+              # 更新下载链接（替换版本号）
+              if 'download' in manifest:
+                  # 替换 URL 中的版本号
+                  old_download = manifest['download']
+                  # 尝试替换 v1.0.0 或 1.0.0 格式
+                  new_download = old_download.replace(f'v{current}', f'v{latest}')
+                  new_download = new_download.replace(current, latest)
+                  manifest['download'] = new_download
+              
+              # 创建分支
+              branch_name = f"update/{plugin_id}-{latest}"
+              subprocess.run(['git', 'checkout', '-b', branch_name], check=True)
+              
+              # 写入更新后的 manifest
+              with open(manifest_file, 'w', encoding='utf-8') as f:
+                  json.dump(manifest, f, indent=2, ensure_ascii=False)
+              
+              # 提交
+              subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], check=True)
+              subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'], check=True)
+              subprocess.run(['git', 'add', str(manifest_file)], check=True)
+              subprocess.run(['git', 'commit', '-m', f'更新插件: {manifest.get("name", plugin_id)} v{latest}'], check=True)
+              subprocess.run(['git', 'push', 'origin', branch_name], check=True)
+              
+              # 创建 PR
+              pr_body = f"""## 自动检测到的插件更新
+
+**插件**: {manifest.get('name', plugin_id)}
+**ID**: `{plugin_id}`
+**版本**: {current} → {latest}
+
+**变更内容**:
+- 更新 `version` 字段
+- 更新 `download` URL
+
+**来源**: [{update['owner']}/{update['repo']}](https://github.com/{update['owner']}/{update['repo']})
+
+---
+*此 PR 由自动检测脚本创建*
+"""
+              
+              result = subprocess.run(
+                  ['gh', 'pr', 'create', 
+                   '--title', f'更新插件: {manifest.get("name", plugin_id)} v{latest}',
+                   '--body', pr_body,
+                   '--base', 'master'],
+                  capture_output=True, text=True
+              )
+              
+              if result.returncode == 0:
+                  print(f"✓ PR 创建成功: {result.stdout.strip()}")
+              else:
+                  print(f"✗ PR 创建失败: {result.stderr}")
+              
+              # 切回 master
+              subprocess.run(['git', 'checkout', 'master'], check=True)
+          
+          print(f"\n完成：创建了 {len(updates)} 个更新 PR")
+          EOF
