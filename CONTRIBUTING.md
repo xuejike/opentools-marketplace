@@ -1,6 +1,6 @@
 # 提交插件指南
 
-欢迎向 openTools 插件市场提交插件！本市场采用 **manifest 模式**，插件开发者只需提交清单文件，无需将二进制包上传到本仓库。
+欢迎向 openTools 插件市场提交插件！本市场采用 **manifest 模式**，插件包托管在 npm 仓库。
 
 ## 📋 工作原理
 
@@ -12,11 +12,11 @@
 │  1. 开发插件                                                │
 │     └── 编译生成 .otp 文件                                   │
 │                                                             │
-│  2. 发布 .otp                                               │
-│     └── 上传到 GitHub Releases / 自建服务器 / 任意 HTTPS 地址 │
+│  2. 发布到 npm                                              │
+│     └── npm publish 发布 .otp 包                            │
 │                                                             │
 │  3. 提交 manifest                                           │
-│     └── 向本仓库提交 PR，包含插件信息和下载地址               │
+│     └── 向本仓库提交 PR，包含插件信息和 npm 包名             │
 │                                                             │
 │  4. 自动审核                                                │
 │     └── CI 验证 manifest 格式                                │
@@ -24,10 +24,63 @@
 │  5. 合并发布                                                │
 │     └── 自动更新 index.json，插件上架市场                    │
 │                                                             │
+│  6. 自动更新                                                │
+│     └── 每天检测 npm 最新版本，自动创建更新 PR               │
+│                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-## 📝 提交步骤
+## 📦 发布插件到 npm
+
+### 1. 准备 npm 包
+
+创建 `package.json`：
+
+```json
+{
+  "name": "@your-scope/your-plugin",
+  "version": "1.0.0",
+  "description": "插件描述",
+  "files": [
+    "*.otp"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
+```
+
+### 2. 编译插件
+
+```bash
+# 编译生成 .otp 文件
+go run ./scripts/buildmarket -no-install
+```
+
+### 3. 发布到 npm
+
+```bash
+# 登录 npm
+npm login
+
+# 发布
+npm publish
+```
+
+### 4. 获取下载链接
+
+发布后，.otp 包的下载链接格式为：
+
+```
+https://registry.npmjs.org/{package-name}/-/{filename}-{version}.tgz
+```
+
+例如：
+```
+https://registry.npmjs.org/@opentools/marketplace/-/marketplace-1.0.0.tgz
+```
+
+## 📝 提交 manifest
 
 ### 1. Fork 本仓库
 
@@ -38,10 +91,11 @@ cd opentools-marketplace
 
 ### 2. 创建 manifest 文件
 
-在 `manifests/` 目录下创建 JSON 文件，文件名建议使用插件 ID：
+在 `manifests/` 目录下创建 JSON 文件：
 
 ```bash
-# 例如：manifests/com.example.myplugin.json
+# 文件名建议使用插件 ID
+# manifests/com.example.myplugin.json
 ```
 
 ### 3. 填写 manifest 内容
@@ -58,8 +112,9 @@ cd opentools-marketplace
   "tags": ["工具", "效率"],
   "featured": false,
   "permissions": ["db", "clipboard.read"],
-  "download": "https://github.com/your-username/your-plugin/releases/download/v1.0.0/com.example.myplugin-1.0.0.otp",
-  "homepage": "https://github.com/your-username/your-plugin"
+  "download": "https://registry.npmjs.org/@your-scope/your-plugin/-/your-plugin-1.0.0.tgz",
+  "homepage": "https://github.com/your-username/your-plugin",
+  "npm": "@your-scope/your-plugin"
 }
 ```
 
@@ -78,8 +133,6 @@ git commit -m "添加插件: 我的插件"
 git push origin add/my-plugin
 ```
 
-然后在 GitHub 上创建 Pull Request。
-
 ## 📋 Manifest 字段说明
 
 ### 必填字段
@@ -89,9 +142,10 @@ git push origin add/my-plugin
 | `id` | string | 插件唯一标识（反向域名格式） | `"com.example.myplugin"` |
 | `name` | string | 插件显示名称 | `"我的插件"` |
 | `version` | string | 语义化版本号 | `"1.0.0"` |
-| `description` | string | 简短描述（建议 50 字以内） | `"一个实用的工具插件"` |
+| `description` | string | 简短描述 | `"一个实用的工具插件"` |
 | `author` | string | 作者名 | `"张三"` |
-| `download` | string | .otp 文件下载地址（HTTPS） | `"https://..."` |
+| `download` | string | .otp 文件下载地址（HTTPS） | `"https://registry.npmjs.org/..."` |
+| `npm` | string | npm 包名（用于自动检测更新） | `"@your-scope/your-plugin"` |
 
 ### 可选字段
 
@@ -104,6 +158,33 @@ git push origin add/my-plugin
 | `permissions` | array | 权限列表 | `[]` |
 | `homepage` | string | 项目主页 URL | `""` |
 
+## 🔄 更新插件
+
+### 自动更新（推荐）
+
+只要 manifest 中包含 `npm` 字段，系统会每天自动检测 npm 上的最新版本：
+
+1. 在 npm 发布新版本：`npm publish`
+2. 系统自动检测版本变化
+3. 自动创建更新 PR
+4. 合并后 index.json 自动更新
+
+### 手动更新
+
+也可以手动提交 PR 更新 manifest：
+
+```bash
+git checkout -b update/my-plugin-v1.1.0
+
+# 修改 manifest 中的 version 和 download
+sed -i 's/"version": "1.0.0"/"version": "1.1.0"/' manifests/com.example.myplugin.json
+sed -i 's/-1.0.0.tgz/-1.1.0.tgz/g' manifests/com.example.myplugin.json
+
+git add manifests/com.example.myplugin.json
+git commit -m "更新插件: 我的插件 v1.1.0"
+git push origin update/my-plugin-v1.1.0
+```
+
 ## 🔍 验证规则
 
 CI 会自动检查以下内容：
@@ -113,7 +194,7 @@ CI 会自动检查以下内容：
 - JSON 格式正确
 - 包含所有必填字段
 - 版本号符合语义化版本 (x.y.z)
-- download URL 以 `.otp` 结尾
+- download URL 以 `.tgz` 或 `.otp` 结尾
 - URL 使用 HTTPS
 - 插件 ID 不重复
 
@@ -123,105 +204,32 @@ CI 会自动检查以下内容：
 - 包含 tags 便于分类
 - 声明 license
 - 提供 homepage
-
-## 📦 发布 .otp 文件
-
-### 方式一：GitHub Releases（推荐）
-
-1. 在你的插件仓库创建 Release
-2. 上传 `.otp` 文件作为附件
-3. 复制下载链接填入 manifest
-
-```
-https://github.com/your-username/your-plugin/releases/download/v1.0.0/your-plugin-1.0.0.otp
-```
-
-### 方式二：其他托管
-
-任何支持 HTTPS 直接下载的服务都可以：
-- 自建服务器
-- 云存储（AWS S3、阿里云 OSS 等）
-- 其他代码托管平台
-
-**注意**：URL 必须是直接下载链接，不能是网页链接。
-
-## 🔄 更新插件
-
-### 方式一：手动更新（推荐）
-
-发布新版本后，提交 PR 更新 manifest：
-
-```bash
-# 1. 创建更新分支
-git checkout -b update/my-plugin-v1.1.0
-
-# 2. 编辑 manifest
-# 修改 version 和 download 字段
-sed -i 's/"version": "1.0.0"/"version": "1.1.0"/' manifests/com.example.myplugin.json
-sed -i 's/v1.0.0/v1.1.0/g' manifests/com.example.myplugin.json
-
-# 3. 提交 PR
-git add manifests/com.example.myplugin.json
-git commit -m "更新插件: 我的插件 v1.1.0"
-git push origin update/my-plugin-v1.1.0
-```
-
-### 方式二：自动检测更新
-
-本仓库每天自动检测所有 GitHub 托管的插件是否有新版本：
-
-1. 检查 `homepage` 或 `download` URL 中的 GitHub 仓库
-2. 获取最新 Release 版本号
-3. 与 manifest 中的版本比较
-4. 发现更新后自动创建 PR
-
-**前提条件**：
-- 插件必须托管在 GitHub
-- 使用 GitHub Releases 发布
-- Release tag 使用语义化版本格式（如 `v1.1.0` 或 `1.1.0`）
-
-### 更新检查清单
-
-更新 manifest 时，确保：
-
-- ✅ `version` 字段已更新
-- ✅ `download` URL 指向新版本
-- ✅ 新版本 `.otp` 文件已发布
-- ✅ 版本号符合语义化版本规范
+- 填写 npm 字段（启用自动更新）
 
 ## ❓ 常见问题
 
-### Q: 为什么不在本仓库托管 .otp 文件？
+### Q: 为什么使用 npm 托管？
 
-A: 采用 manifest 模式有以下优势：
-- 仓库体积小，只包含 JSON 清单
-- 插件开发者自主管理版本和发布
-- 不需要 CI 编译，提交更快
-- 支持任意托管方式
+A: npm 提供了：
+- 稳定的版本管理
+- 全球 CDN 加速下载
+- 自动检测更新
+- 成熟的发布工具链
 
-### Q: 插件 ID 格式是什么？
+### Q: npm 包名格式是什么？
 
-A: 建议使用反向域名格式：
-- ✅ `com.github.username.pluginname`
-- ✅ `com.example.myplugin`
-- ❌ `my-plugin`（不推荐）
+A: 建议使用 scope 格式：
+- ✅ `@your-scope/plugin-name`
+- ✅ `@opentools/marketplace`
+- ⚠️ `plugin-name`（无 scope，可能冲突）
 
-### Q: 版本号必须遵循语义化版本吗？
+### Q: 如何发布私有包？
 
-A: 是的，必须使用 `x.y.z` 格式：
-- ✅ `1.0.0`、`1.2.3`、`2.0.0-beta.1`
-- ❌ `v1.0`、`1.0`、`1`
+A: 目前市场只接受公开可访问的 npm 包。
 
-### Q: download URL 有什么要求？
+### Q: 自动更新多久检测一次？
 
-A: 
-- 必须使用 HTTPS
-- 必须以 `.otp` 结尾
-- 必须是直接下载链接（不是网页）
-
-### Q: 审核需要多长时间？
-
-A: CI 自动验证通常在几分钟内完成，人工审核（如有）1-2 个工作日。
+A: 每天 UTC 00:00 自动检测一次。
 
 ## 🔗 参考示例
 

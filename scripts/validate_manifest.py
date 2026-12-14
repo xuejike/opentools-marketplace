@@ -27,13 +27,29 @@ def validate_url(url: str, field_name: str, plugin_name: str) -> List[str]:
         errors.append(f"❌ [{plugin_name}] {field_name} 不是有效的 URL: {url}")
         return errors
     
-    # 检查是否以 .otp 结尾（download 字段）
-    if field_name == 'download' and not url.endswith('.otp'):
-        errors.append(f"❌ [{plugin_name}] download URL 必须以 .otp 结尾: {url}")
+    # 检查是否以 .otp 或 .tgz 结尾（download 字段）
+    if field_name == 'download':
+        if not (url.endswith('.otp') or url.endswith('.tgz')):
+            errors.append(f"❌ [{plugin_name}] download URL 必须以 .otp 或 .tgz 结尾: {url}")
     
     # 检查是否可访问（可选，只检查格式）
     if parsed.scheme not in ['http', 'https']:
         errors.append(f"❌ [{plugin_name}] {field_name} 必须使用 http/https: {url}")
+    
+    return errors
+
+
+def validate_npm_package(package_name: str, plugin_name: str) -> List[str]:
+    """验证 npm 包名格式"""
+    errors = []
+    
+    if not package_name:
+        return errors
+    
+    # npm 包名格式：@scope/name 或 name
+    # 简单检查：必须包含字母或数字
+    if not re.match(r'^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$', package_name):
+        errors.append(f"❌ [{plugin_name}] npm 包名格式错误: {package_name}")
     
     return errors
 
@@ -60,7 +76,7 @@ def validate_manifest(manifest_path: Path) -> Tuple[List[str], List[str]]:
     plugin_id = manifest.get('id', plugin_name)
     
     # 1. 检查必填字段
-    required_fields = ['id', 'name', 'version', 'description', 'author', 'download']
+    required_fields = ['id', 'name', 'version', 'description', 'author', 'download', 'npm']
     for field in required_fields:
         if field not in manifest:
             errors.append(f"❌ [{plugin_id}] 缺少必填字段: {field}")
@@ -80,12 +96,17 @@ def validate_manifest(manifest_path: Path) -> Tuple[List[str], List[str]]:
     if download_url:
         errors.extend(validate_url(download_url, 'download', plugin_id))
     
-    # 5. 检查 homepage URL（可选）
+    # 5. 检查 npm 包名
+    npm_package = manifest.get('npm', '')
+    if npm_package:
+        errors.extend(validate_npm_package(npm_package, plugin_id))
+    
+    # 6. 检查 homepage URL（可选）
     homepage = manifest.get('homepage', '')
     if homepage:
         errors.extend(validate_url(homepage, 'homepage', plugin_id))
     
-    # 6. 检查 permissions
+    # 7. 检查 permissions
     permissions = manifest.get('permissions', [])
     valid_perms = [
         'db', 'kv', 'net:*', 'clipboard.read', 'clipboard.write', 
@@ -98,12 +119,12 @@ def validate_manifest(manifest_path: Path) -> Tuple[List[str], List[str]]:
             continue
         warnings.append(f"⚠️ [{plugin_id}] 未知权限: {perm}")
     
-    # 7. 检查 tags
+    # 8. 检查 tags
     tags = manifest.get('tags', [])
     if not tags:
         warnings.append(f"⚠️ [{plugin_id}] 建议添加 tags 便于分类")
     
-    # 8. 检查 license
+    # 9. 检查 license
     if 'license' not in manifest:
         warnings.append(f"⚠️ [{plugin_id}] 建议声明 license")
     

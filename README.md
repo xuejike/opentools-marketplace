@@ -1,6 +1,6 @@
 # openTools 插件市场
 
-openTools 插件市场的官方索引仓库。采用 **manifest 模式**，插件开发者提交清单文件，二进制包自行托管。
+openTools 插件市场的官方索引仓库。采用 **manifest 模式**，插件包托管在 npm 仓库。
 
 ## 📦 已收录插件
 
@@ -20,20 +20,21 @@ openTools 插件市场的官方索引仓库。采用 **manifest 模式**，插�
 
 ### 手动安装
 
-从插件主页下载 `.otp` 文件，在应用设置中选择「从文件安装」。
+从 npm 下载 `.tgz` 文件，在应用设置中选择「从文件安装」。
 
 ## 📝 提交插件
 
-欢迎提交你的插件！本市场采用 **manifest 模式**，无需上传二进制文件。
+欢迎提交你的插件！插件包托管在 npm，市场只维护 manifest 清单。
 
 ### 流程概览
 
 ```
 1. 开发插件 → 编译 .otp 文件
-2. 发布 .otp → 上传到 GitHub Releases 等
+2. 发布到 npm → npm publish
 3. 提交 manifest → 向本仓库提交 PR
 4. 自动审核 → CI 验证格式
 5. 合并上架 → 自动更新 index.json
+6. 自动更新 → 每天检测 npm 新版本
 ```
 
 ### 快速提交
@@ -51,8 +52,9 @@ cat > manifests/com.example.myplugin.json << 'EOF'
   "license": "MIT",
   "tags": ["工具"],
   "permissions": [],
-  "download": "https://github.com/your-username/your-plugin/releases/download/v1.0.0/com.example.myplugin-1.0.0.otp",
-  "homepage": "https://github.com/your-username/your-plugin"
+  "download": "https://registry.npmjs.org/@your-scope/your-plugin/-/your-plugin-1.0.0.tgz",
+  "homepage": "https://github.com/your-username/your-plugin",
+  "npm": "@your-scope/your-plugin"
 }
 EOF
 
@@ -82,8 +84,9 @@ git push
   "tags": ["工具", "效率"],
   "featured": false,
   "permissions": ["db"],
-  "download": "https://example.com/plugin-1.0.0.otp",
-  "homepage": "https://github.com/..."
+  "download": "https://registry.npmjs.org/@scope/pkg/-/pkg-1.0.0.tgz",
+  "homepage": "https://github.com/...",
+  "npm": "@scope/pkg"
 }
 ```
 
@@ -97,6 +100,7 @@ git push
 | `description` | 简短描述 |
 | `author` | 作者名 |
 | `download` | .otp 文件下载地址（HTTPS） |
+| `npm` | npm 包名（用于自动检测更新） |
 
 ## 🔄 自动流程
 
@@ -111,18 +115,18 @@ git push
 
 - **validate.yml**：PR 提交时验证 manifest 格式，评论检查结果
 - **update-index.yml**：manifest 合并后自动更新 index.json
-- **check-updates.yml**：每天自动检测 GitHub 托管的插件更新，创建更新 PR
+- **check-updates.yml**：每天自动检测 npm 上的插件更新，创建更新 PR
 
 ### 插件更新机制
 
-对于托管在 GitHub 的插件，系统会：
+对于包含 `npm` 字段的插件，系统会：
 
-1. 每天检查 `homepage` 或 `download` URL 中的 GitHub 仓库
-2. 获取最新 Release 版本号
-3. 与 manifest 中的版本比较
-4. 发现更新后自动创建 PR
+1. 每天检查 npm registry 上的最新版本
+2. 与 manifest 中的版本比较
+3. 发现更新后自动创建 PR
+4. 合并后 index.json 自动更新
 
-开发者也可以手动提交更新 PR。
+开发者只需 `npm publish` 新版本，无需手动更新 manifest。
 
 ## 🔗 相关链接
 

@@ -22,6 +22,12 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
       - name: 检测版本更新
         id: check
         run: |
@@ -33,6 +39,31 @@ jobs:
           from urllib.parse import urlparse
           import subprocess
           
+          def get_npm_latest_version(package_name):
+              """从 npm 获取最新版本"""
+              try:
+                  result = subprocess.run(
+                      ['npm', 'view', package_name, 'version'],
+                      capture_output=True, text=True, timeout=15
+                  )
+                  if result.returncode == 0:
+                      version = result.stdout.strip()
+                      return version
+              except Exception as e:
+                  print(f"  获取 npm 版本失败: {e}")
+              return None
+          
+          def get_npm_tarball_url(package_name, version):
+              """构建 npm 包的 tarball URL"""
+              # npm 包的 tarball URL 格式
+              # https://registry.npmjs.org/{package}/-/{package}-{version}.tgz
+              # 对于 scoped packages: @scope/package -> @scope%2fpackage
+              if package_name.startswith('@'):
+                  encoded_name = package_name.replace('/', '%2f')
+              else:
+                  encoded_name = package_name
+              return f"https://registry.npmjs.org/{encoded_name}/-/{package_name.split('/')[-1]}-{version}.tgz"
+          
           def get_github_latest_release(owner, repo):
               """获取 GitHub 仓库的最新 release 版本"""
               try:
@@ -42,7 +73,6 @@ jobs:
                   )
                   if result.returncode == 0:
                       tag = result.stdout.strip()
-                      # 移除 v 前缀
                       version = tag.lstrip('v')
                       return version
               except Exception as e:
@@ -69,31 +99,49 @@ jobs:
               
               plugin_id = manifest.get('id', '')
               current_version = manifest.get('version', '')
+              npm_package = manifest.get('npm', '')  # 新增：npm 包名
               homepage = manifest.get('homepage', '')
               download_url = manifest.get('download', '')
               
               print(f"检查: {plugin_id} (当前: {current_version})")
               
-              # 尝试从 homepage 或 download URL 获取 GitHub 信息
-              owner, repo = None, None
+              latest_version = None
+              source_type = None
+              source_info = {}
               
-              if homepage:
-                  owner, repo = parse_github_url(homepage)
+              # 优先检查 npm 包
+              if npm_package:
+                  print(f"  检查 npm 包: {npm_package}")
+                  latest_version = get_npm_latest_version(npm_package)
+                  if latest_version:
+                      source_type = 'npm'
+                      source_info = {
+                          'package': npm_package,
+                          'tarball': get_npm_tarball_url(npm_package, latest_version)
+                      }
+                      print(f"  npm 最新版本: {latest_version}")
               
-              if not owner and download_url:
-                  owner, repo = parse_github_url(download_url)
+              # 如果没有 npm，尝试 GitHub
+              if not latest_version:
+                  owner, repo = None, None
+                  
+                  if homepage:
+                      owner, repo = parse_github_url(homepage)
+                  
+                  if not owner and download_url:
+                      owner, repo = parse_github_url(download_url)
+                  
+                  if owner:
+                      print(f"  检查 GitHub: {owner}/{repo}")
+                      latest_version = get_github_latest_release(owner, repo)
+                      if latest_version:
+                          source_type = 'github'
+                          source_info = {'owner': owner, 'repo': repo}
+                          print(f"  GitHub 最新版本: {latest_version}")
               
-              if not owner:
-                  print(f"  跳过：非 GitHub 托管")
-                  continue
-              
-              # 获取最新版本
-              latest_version = get_github_latest_release(owner, repo)
               if not latest_version:
                   print(f"  跳过：无法获取最新版本")
                   continue
-              
-              print(f"  最新版本: {latest_version}")
               
               # 比较版本
               if latest_version != current_version:
@@ -103,8 +151,8 @@ jobs:
                       'name': manifest.get('name', ''),
                       'current': current_version,
                       'latest': latest_version,
-                      'owner': owner,
-                      'repo': repo,
+                      'source_type': source_type,
+                      'source_info': source_info,
                       'manifest_file': manifest_file.name
                   })
           
@@ -139,6 +187,8 @@ jobs:
               current = update['current']
               latest = update['latest']
               manifest_file = Path('manifests') / update['manifest_file']
+              source_type = update['source_type']
+              source_info = update['source_info']
               
               print(f"\n创建更新 PR: {plugin_id} {current} → {latest}")
               
@@ -149,14 +199,18 @@ jobs:
               # 更新版本
               manifest['version'] = latest
               
-              # 更新下载链接（替换版本号）
-              if 'download' in manifest:
-                  # 替换 URL 中的版本号
-                  old_download = manifest['download']
-                  # 尝试替换 v1.0.0 或 1.0.0 格式
-                  new_download = old_download.replace(f'v{current}', f'v{latest}')
-                  new_download = new_download.replace(current, latest)
-                  manifest['download'] = new_download
+              # 根据来源类型更新下载链接
+              if source_type == 'npm':
+                  # 更新为 npm tarball URL
+                  manifest['download'] = source_info['tarball']
+                  print(f"  更新 download 为 npm tarball: {source_info['tarball']}")
+              elif source_type == 'github':
+                  # 更新 GitHub Release URL
+                  if 'download' in manifest:
+                      old_download = manifest['download']
+                      new_download = old_download.replace(f'v{current}', f'v{latest}')
+                      new_download = new_download.replace(current, latest)
+                      manifest['download'] = new_download
               
               # 创建分支
               branch_name = f"update/{plugin_id}-{latest}"
@@ -173,18 +227,22 @@ jobs:
               subprocess.run(['git', 'commit', '-m', f'更新插件: {manifest.get("name", plugin_id)} v{latest}'], check=True)
               subprocess.run(['git', 'push', 'origin', branch_name], check=True)
               
-              # 创建 PR
+              # 构建 PR 描述
+              if source_type == 'npm':
+                  source_desc = f"npm 包: [{source_info['package']}](https://www.npmjs.com/package/{source_info['package']})"
+              else:
+                  source_desc = f"GitHub: [{source_info['owner']}/{source_info['repo']}](https://github.com/{source_info['owner']}/{source_info['repo']})"
+              
               pr_body = f"""## 自动检测到的插件更新
 
 **插件**: {manifest.get('name', plugin_id)}
 **ID**: `{plugin_id}`
 **版本**: {current} → {latest}
+**来源**: {source_desc}
 
 **变更内容**:
 - 更新 `version` 字段
 - 更新 `download` URL
-
-**来源**: [{update['owner']}/{update['repo']}](https://github.com/{update['owner']}/{update['repo']})
 
 ---
 *此 PR 由自动检测脚本创建*
